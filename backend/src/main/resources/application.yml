@@ -1,6 +1,10 @@
 spring:
   application:
     name: portfolio-backend
+  data:
+    web:
+      pageable:
+        serialization-mode: via-dto
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:portfolio}
     username: ${POSTGRES_USER:portfolio}
@@ -10,4 +14,15 @@ spring:
     properties:
       hibernate.query.fail_on_pagination_over_collection_fetch: true
     hibernate:
-      ddl-auto: none
+      ddl-auto: validate
+
+jwt:
+  secret: ${JWT_SECRET:}
+  expiration: ${JWT_EXPIRATION:15m}
+  issuer: ${JWT_ISSUER:portfolio-backend}
+  audience: ${JWT_AUDIENCE:portfolio-api}
+
+auth:
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password-hash: ${ADMIN_PASSWORD_HASH:}

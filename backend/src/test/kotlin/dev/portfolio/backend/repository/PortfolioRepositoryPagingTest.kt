@@ -40,11 +40,13 @@ import org.springframework.context.annotation.Import
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
+import org.springframework.security.test.context.support.WithMockUser
 import java.time.LocalDate
 
 @DataJpaTest(
     showSql = false,
     properties = [
+        "spring.flyway.enabled=false",
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.jpa.properties.hibernate.generate_statistics=true",
         "spring.datasource.url=\${PORTFOLIO_TEST_JDBC_URL:jdbc:h2:mem:portfolio_paging}",
@@ -53,6 +55,7 @@ import java.time.LocalDate
     ],
 )
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@WithMockUser(roles = ["ADMIN"])
 @ImportAutoConfiguration(ValidationAutoConfiguration::class)
 @Import(
     PortfolioAuthorizationConfig::class,

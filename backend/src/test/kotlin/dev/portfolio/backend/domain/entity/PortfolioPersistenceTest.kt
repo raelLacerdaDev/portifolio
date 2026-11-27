@@ -12,11 +12,18 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase
+import org.springframework.dao.OptimisticLockingFailureException
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionDefinition
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.LocalDate
 
 @DataJpaTest(
     showSql = false,
     properties = [
+        "spring.flyway.enabled=false",
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.datasource.url=\${PORTFOLIO_TEST_JDBC_URL:jdbc:h2:mem:portfolio_jpa}",
         "spring.datasource.username=\${PORTFOLIO_TEST_JDBC_USER:sa}",
@@ -29,6 +36,7 @@ class PortfolioPersistenceTest @Autowired constructor(
     private val profiles: ProfileRepository,
     private val projects: ProjectRepository,
     private val media: MediaRepository,
+    private val transactionManager: PlatformTransactionManager,
 ) {
     @Test
     fun `salvar os donos persiste suas midias com as chaves estrangeiras corretas`() {
@@ -168,7 +176,7 @@ class PortfolioPersistenceTest @Autowired constructor(
 
         assertThatThrownBy {
             entityManager.createNativeQuery(
-                "insert into tb_media (url, type, project_id, course_id) values (?, ?, ?, ?)",
+                "insert into tb_media (url, type, project_id, course_id, version) values (?, ?, ?, ?, 0)",
             )
                 .setParameter(1, "https://example.com/icon.png")
                 .setParameter(2, "ICON")
@@ -366,7 +374,7 @@ class PortfolioPersistenceTest @Autowired constructor(
 
         assertThatThrownBy {
             entityManager.createNativeQuery(
-                "insert into tb_project (name, description, url, profile_id) values (?, ?, ?, ?)",
+                "insert into tb_project (name, description, url, profile_id, version) values (?, ?, ?, ?, 0)",
             )
                 .setParameter(1, "Projeto")
                 .setParameter(2, "Descrição")
@@ -374,6 +382,35 @@ class PortfolioPersistenceTest @Autowired constructor(
                 .setParameter(4, -1L)
                 .executeUpdate()
         }.isInstanceOf(ConstraintViolationException::class.java)
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun `escrita concorrente com versao antiga nao sobrescreve a versao confirmada`() {
+        val transaction = TransactionTemplate(transactionManager)
+        val independent = TransactionTemplate(transactionManager).apply {
+            propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW
+        }
+        val id = requireNotNull(transaction.execute { profiles.save(profile("concurrent@example.com")).id })
+
+        try {
+            assertThatThrownBy {
+                transaction.executeWithoutResult {
+                    val stale = profiles.findById(id).orElseThrow()
+                    independent.executeWithoutResult {
+                        profiles.findById(id).orElseThrow().summary = "Versão confirmada"
+                    }
+                    stale.phone = "+55 11 90000-0000"
+                    profiles.flush()
+                }
+            }.isInstanceOf(OptimisticLockingFailureException::class.java)
+
+            val committed = transaction.execute { profiles.findById(id).orElseThrow() }
+            assertThat(committed?.summary).isEqualTo("Versão confirmada")
+            assertThat(committed?.phone).isNull()
+        } finally {
+            transaction.executeWithoutResult { profiles.deleteById(id) }
+        }
     }
 
     private fun profile(email: String = "dev@example.com") = Profile("Dev Kotlin", email)

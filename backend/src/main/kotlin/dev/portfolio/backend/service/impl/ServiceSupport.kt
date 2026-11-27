@@ -16,6 +16,10 @@ import org.springframework.data.domain.Sort
 import org.springframework.data.jpa.repository.JpaRepository
 
 internal fun Pageable.stableBy(vararg sortable: String): Pageable {
+    if (isPaged && offset !in 0L..Int.MAX_VALUE.toLong()) {
+        throw BusinessRuleException("A página solicitada excede o limite de paginação.")
+    }
+
     val unknown = sort.firstOrNull { it.property != "id" && it.property !in sortable }
     if (unknown != null) throw BusinessRuleException("Campo de ordenação inválido: ${unknown.property}.")
 

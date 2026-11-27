@@ -19,12 +19,15 @@ Monorepo de estudo em Kotlin. Cada recurso começa com contratos e comentários 
 ```text
 monorepo/
 ├── backend/
-│   ├── sql/case-insensitive-uniqueness.sql
 │   ├── src/test/kotlin/dev/portfolio/backend/
+│   │   ├── controller/
+│   │   │   ├── PortfolioApiIntegrationTest.kt
+│   │   │   └── PortfolioControllersTest.kt
 │   │   ├── domain/entity/PortfolioPersistenceTest.kt
 │   │   ├── dto/request/RequestValidationTest.kt
 │   │   ├── dto/response/ResponseSerializationTest.kt
 │   │   ├── repository/PortfolioRepositoryPagingTest.kt
+│   │   ├── security/JwtTokenProviderTest.kt
 │   │   └── service/PortfolioServicesTest.kt
 │   ├── src/main/
 │   │   ├── java/dev/portfolio/backend/dto/request/patch/PatchFieldValueExtractor.java
@@ -32,8 +35,12 @@ monorepo/
 │   │   │   ├── config/
 │   │   │   │   ├── CorsConfig.kt
 │   │   │   │   ├── OpenApiConfig.kt
-│   │   │   │   └── PortfolioAuthorizationConfig.kt
+│   │   │   │   ├── PaginationConfig.kt
+│   │   │   │   ├── PortfolioAuthorizationConfig.kt
+│   │   │   │   └── SecurityConfig.kt
 │   │   │   ├── controller/
+│   │   │   │   ├── ApiMediaTypes.kt
+│   │   │   │   ├── AuthController.kt
 │   │   │   │   ├── CourseController.kt
 │   │   │   │   ├── ExperienceController.kt
 │   │   │   │   ├── MediaController.kt
@@ -56,6 +63,7 @@ monorepo/
 │   │   │   │   │   ├── CourseRequest.kt
 │   │   │   │   │   ├── ExperiencePatchRequest.kt
 │   │   │   │   │   ├── ExperienceRequest.kt
+│   │   │   │   │   ├── LoginRequest.kt
 │   │   │   │   │   ├── MediaPatchRequest.kt
 │   │   │   │   │   ├── MediaRequest.kt
 │   │   │   │   │   ├── PatchField.kt
@@ -69,11 +77,13 @@ monorepo/
 │   │   │   │   └── response/
 │   │   │   │       ├── CourseResponse.kt
 │   │   │   │       ├── ExperienceResponse.kt
+│   │   │   │       ├── LoginResponse.kt
 │   │   │   │       ├── MediaResponse.kt
 │   │   │   │       ├── ProfileResponse.kt
 │   │   │   │       ├── ProjectResponse.kt
 │   │   │   │       └── SkillResponse.kt
 │   │   │   ├── exception/
+│   │   │   │   ├── ApiError.kt
 │   │   │   │   ├── DomainExceptions.kt
 │   │   │   │   └── GlobalExceptionHandler.kt
 │   │   │   ├── repository/
@@ -84,6 +94,12 @@ monorepo/
 │   │   │   │   ├── ProjectRepository.kt
 │   │   │   │   ├── SkillRepository.kt
 │   │   │   │   └── SkillsPageRepository.kt
+│   │   │   ├── security/
+│   │   │   │   ├── AdminAccountProperties.kt
+│   │   │   │   ├── JwtProperties.kt
+│   │   │   │   ├── JwtTokenProvider.kt
+│   │   │   │   ├── PortfolioSecurity.kt
+│   │   │   │   └── SecurityErrors.kt
 │   │   │   ├── service/
 │   │   │   │   ├── impl/
 │   │   │   │   │   ├── CourseServiceImpl.kt
@@ -106,6 +122,7 @@ monorepo/
 │   │   │   │   └── SkillService.kt
 │   │   │   └── PortfolioApplication.kt
 │   │   └── resources/
+│   │       ├── db/migration/V1__initial_schema.sql
 │   │       ├── META-INF/services/jakarta.validation.valueextraction.ValueExtractor
 │   │       └── application.yml
 │   └── build.gradle.kts
@@ -199,7 +216,7 @@ Use JDK 21 e o Gradle Wrapper incluído. Para Android, instale o SDK 37 e config
 
 ## Banco e API
 
-Na raiz, suba o banco e execute a aplicação em primeiro plano.
+Na raiz, configure as variáveis da seção de autenticação, suba o banco e execute a aplicação em primeiro plano.
 
 ```sh
 docker compose up -d postgres
@@ -208,7 +225,9 @@ docker compose up -d postgres
 
 O backend usa `localhost:5432/portfolio`. As credenciais locais padrão são `portfolio` e `portfolio_dev`. Para personalizar a conexão, exporte `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` ou `POSTGRES_PORT` no terminal usado pelos dois comandos. O backend também aceita `POSTGRES_HOST`.
 
-O Hibernate está configurado com `ddl-auto: none`. O esquema do ambiente da API precisa ser criado ou atualizado por migração antes de persistir dados. O Swagger UI fica em [localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html) e o contrato OpenAPI em [localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs).
+O Flyway aplica as migrações PostgreSQL em `backend/src/main/resources/db/migration/` na inicialização. O Hibernate valida os mapeamentos com `ddl-auto: validate`. O Swagger UI fica em [localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html) e o contrato OpenAPI em [localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs).
+
+Em um banco existente sem histórico do Flyway, compare e alinhe o esquema com a V1 antes de registrar o baseline na versão 1. Confira em especial as colunas de versão, os índices únicos e as restrições de data, duração e dono de mídia. Faça a conferência em uma cópia do banco e preserve os dados e as sequências de identidade. A configuração padrão do Flyway recusa esquemas não vazios sem histórico.
 
 Para encerrar o banco preservando o volume, execute `docker compose down`.
 
@@ -228,11 +247,24 @@ Para encerrar o banco preservando o volume, execute `docker compose down`.
 
 As chaves estrangeiras ficam em `tb_media`. Use `addMedia` e `removeMedia` no dono para sincronizar os dois lados do vínculo. O Hibernate carrega as associações sob demanda e propaga as operações do dono às suas mídias. Remover uma mídia persistida da coleção ou excluir o dono apaga o registro de mídia. Mídias avulsas podem ser salvas pelo repositório.
 
-Em um banco com `ddl-auto: none`, aplique uma migração com a restrição `ck_media_at_most_one_owner`. Se a tabela já contiver mídias com múltiplos donos, separe os vínculos em registros distintos antes de aplicar a restrição.
+A migração inicial inclui a restrição `ck_media_at_most_one_owner` para que uma mídia tenha no máximo um dono também no banco.
 
-Os contratos REST ficam em `GET /media`, `POST /media` e `GET`, `PUT` e `DELETE /media/{id}`. Os métodos do controller e do serviço são pontos de implementação com `TODO()`.
+O recurso de mídias é exposto em `/api/media`.
 
 ## Contratos da API
+
+As rotas base são `/api/profiles`, `/api/projects`, `/api/courses`, `/api/experiences`, `/api/skills` e `/api/media`.
+
+| Método | Caminho relativo à rota base | Sucesso |
+| --- | --- | --- |
+| GET | Rota base, com `page`, `size` e `sort` opcionais | `200` com `content` e metadados em `page` |
+| GET | `/{id}` | `200` com o recurso |
+| POST | Rota base | `201` com o recurso criado |
+| PUT | `/{id}` | `200` com o recurso substituído |
+| PATCH | `/{id}` | `200` com o recurso atualizado |
+| DELETE | `/{id}` | `204` |
+
+As respostas de erro usam `timestamp`, `status`, `error`, `message` e `path`. Falhas de validação podem incluir `errors`, uma lista com `field` e `message` por erro. Páginas inválidas retornam `400`, recursos inexistentes retornam `404`, e conflitos de versão, unicidade ou chave estrangeira retornam `409`. Falhas inesperadas retornam `500` com mensagem genérica.
 
 Criação e PUT usam os mesmos DTOs completos. No PUT, campos opcionais omitidos assumem o valor padrão do contrato. Os DTOs de PATCH distinguem três estados.
 
@@ -243,9 +275,26 @@ Criação e PUT usam os mesmos DTOs completos. No PUT, campos opcionais omitidos
 | Campo obrigatório com `null` | Rejeitar o payload. |
 | Campo enviado com valor, inclusive `0` ou `[]` | Validar e substituir o valor atual. Uma lista vazia remove os vínculos com skills. |
 
-Ao implementar o endpoint PATCH, use `application/merge-patch+json` e `@Valid`. O serviço precisa verificar a existência e a autorização dos IDs, validar as datas e os vínculos no estado final e preservar as regras de propriedade das entidades. Remover do dono uma mídia persistida aciona `orphanRemoval`. Os DTOs de PATCH de projeto, curso e experiência omitem `profileId` porque o vínculo é definido na criação.
+O PATCH aceita `application/merge-patch+json` e `application/json`. O serviço verifica a existência dos IDs, passa o recurso e seu perfil pelo gancho de autorização e valida datas e vínculos no estado final. Remover do dono uma mídia persistida aciona `orphanRemoval`. Os DTOs de PATCH de projeto, curso e experiência omitem `profileId` porque o vínculo é definido na criação.
 
 Para executar apenas os testes dos DTOs, rode `./gradlew :backend:test --tests 'dev.portfolio.backend.dto.*'`.
+Para os testes da API, rode `./gradlew :backend:test --tests 'dev.portfolio.backend.controller.*'`.
+
+## Autenticação JWT
+
+Configure as credenciais no ambiente do backend. O administrador usa e-mail e um hash BCrypt. O comando `htpasswd` solicita a senha interativamente.
+
+```sh
+export JWT_SECRET="$(openssl rand -base64 32)"
+export ADMIN_EMAIL='admin@example.com'
+export ADMIN_PASSWORD_HASH="$(htpasswd -nBC 12 admin | cut -d: -f2-)"
+```
+
+Mantenha a mesma chave de assinatura entre reinícios e instâncias que aceitam os mesmos tokens. A validade padrão é de 15 minutos e pode ser configurada com `JWT_EXPIRATION`. Emissor e audiência são configuráveis via `JWT_ISSUER` e `JWT_AUDIENCE`.
+
+`POST /api/auth/login` recebe `email` e `password` em JSON. O cliente recebe `accessToken`, `tokenType`, `expiresIn` em segundos e `user` com e-mail e autoridades. Envie `Authorization: Bearer <accessToken>` nas escritas ou cole o token em **Authorize** no Swagger.
+
+As leituras `GET /api/**` e a documentação são públicas. As escritas do portfólio exigem `ROLE_ADMIN`. Sem token válido, a API retorna `401`. Com token válido e sem a autoridade necessária, retorna `403`. O servidor valida o token em cada requisição e o cliente pode descartá-lo ao sair.
 
 ## Repositórios e serviços
 
@@ -253,9 +302,9 @@ As listagens recebem `Pageable` e retornam `Page`. Para perfil, projeto, curso e
 
 Criação, PUT, PATCH e exclusão têm transações de escrita. O PUT de projeto, curso ou experiência conserva o perfil original. Uma mídia avulsa pode receber um dono, e a remoção de uma mídia já vinculada ocorre pela operação de exclusão. Skills em uso e perfis com filhos exigem a remoção prévia das referências.
 
-Em PostgreSQL, aplique `backend/sql/case-insensitive-uniqueness.sql` após criar o esquema. Os índices únicos em `upper(email)` e `upper(name)` protegem contra gravações concorrentes. Separe ou corrija eventuais duplicatas existentes antes de aplicar os índices.
+A migração inicial inclui índices únicos em `upper(email)` e `upper(name)`. As entidades usam uma coluna de versão para detectar escritas concorrentes. Ao receber `409` por conflito de versão, recarregue o registro antes de reenviar a alteração.
 
-`PortfolioReader` e `PortfolioWriter` separam os contratos de leitura e mutação. A implementação padrão de `PortfolioWriteAuthorization` permite as operações no ambiente atual. Uma futura integração OAuth2 pode fornecer um bean que valide a ação, o recurso e o perfil proprietário.
+`PortfolioReader` e `PortfolioWriter` separam os contratos de leitura e mutação. A política padrão de `PortfolioWriteAuthorization` exige `ROLE_ADMIN` também nas mutações chamadas diretamente pelos serviços. O contrato recebe a ação, o recurso e o perfil proprietário para permitir políticas específicas.
 
 ## Testes de persistência
 

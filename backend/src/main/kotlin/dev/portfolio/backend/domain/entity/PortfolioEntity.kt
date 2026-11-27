@@ -2,10 +2,12 @@ package dev.portfolio.backend.domain.entity
 
 import jakarta.persistence.Access
 import jakarta.persistence.AccessType
+import jakarta.persistence.Column
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.MappedSuperclass
+import jakarta.persistence.Version
 import org.hibernate.proxy.HibernateProxy
 
 @MappedSuperclass
@@ -15,6 +17,10 @@ abstract class PortfolioEntity {
     @field:GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long? = null
         protected set
+
+    @field:Version
+    @field:Column(nullable = false)
+    private var version: Long? = null
 
     final override fun equals(other: Any?): Boolean {
         if (this === other) return true
