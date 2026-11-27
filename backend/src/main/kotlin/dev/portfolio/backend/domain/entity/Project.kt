@@ -1,5 +1,6 @@
 package dev.portfolio.backend.domain.entity
 
+import jakarta.persistence.CascadeType
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.FetchType
@@ -8,6 +9,7 @@ import jakarta.persistence.JoinColumn
 import jakarta.persistence.JoinTable
 import jakarta.persistence.ManyToMany
 import jakarta.persistence.ManyToOne
+import jakarta.persistence.OneToMany
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
 import java.util.Collections
@@ -28,6 +30,17 @@ class Project(
     var profile: Profile = profile
         protected set
 
+    @field:OneToMany(
+        mappedBy = "project",
+        fetch = FetchType.LAZY,
+        cascade = [CascadeType.ALL],
+        orphanRemoval = true,
+    )
+    private var mediaLinks: MutableSet<Media> = mutableSetOf()
+
+    val media: Set<Media>
+        get() = Collections.unmodifiableSet(mediaLinks)
+
     @field:ManyToMany(fetch = FetchType.LAZY)
     @field:JoinTable(
         name = "tb_project_skills",
@@ -43,6 +56,20 @@ class Project(
 
     val skills: Set<Skill>
         get() = Collections.unmodifiableSet(skillLinks)
+
+    fun addMedia(media: Media) {
+        if (media in mediaLinks) return
+
+        media.attachTo(this)
+        mediaLinks.add(media)
+    }
+
+    fun removeMedia(media: Media) {
+        val linked = mediaLinks.firstOrNull { it == media } ?: return
+
+        mediaLinks.remove(linked)
+        linked.markOrphaned()
+    }
 
     fun addSkill(skill: Skill) {
         skillLinks.add(skill)

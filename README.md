@@ -29,12 +29,15 @@ monorepo/
 │   │   │   ├── controller/
 │   │   │   │   ├── CourseController.kt
 │   │   │   │   ├── ExperienceController.kt
+│   │   │   │   ├── MediaController.kt
 │   │   │   │   ├── ProfileController.kt
 │   │   │   │   ├── ProjectController.kt
 │   │   │   │   └── SkillController.kt
 │   │   │   ├── domain/entity/
 │   │   │   │   ├── Course.kt
 │   │   │   │   ├── Experience.kt
+│   │   │   │   ├── Media.kt
+│   │   │   │   ├── MediaType.kt
 │   │   │   │   ├── PortfolioEntity.kt
 │   │   │   │   ├── Profile.kt
 │   │   │   │   ├── Project.kt
@@ -43,12 +46,14 @@ monorepo/
 │   │   │   │   ├── request/
 │   │   │   │   │   ├── CourseRequest.kt
 │   │   │   │   │   ├── ExperienceRequest.kt
+│   │   │   │   │   ├── MediaRequest.kt
 │   │   │   │   │   ├── ProfileRequest.kt
 │   │   │   │   │   ├── ProjectRequest.kt
 │   │   │   │   │   └── SkillRequest.kt
 │   │   │   │   └── response/
 │   │   │   │       ├── CourseResponse.kt
 │   │   │   │       ├── ExperienceResponse.kt
+│   │   │   │       ├── MediaResponse.kt
 │   │   │   │       ├── ProfileResponse.kt
 │   │   │   │       ├── ProjectResponse.kt
 │   │   │   │       └── SkillResponse.kt
@@ -57,6 +62,7 @@ monorepo/
 │   │   │   ├── repository/
 │   │   │   │   ├── CourseRepository.kt
 │   │   │   │   ├── ExperienceRepository.kt
+│   │   │   │   ├── MediaRepository.kt
 │   │   │   │   ├── ProfileRepository.kt
 │   │   │   │   ├── ProjectRepository.kt
 │   │   │   │   └── SkillRepository.kt
@@ -64,11 +70,13 @@ monorepo/
 │   │   │   │   ├── impl/
 │   │   │   │   │   ├── CourseServiceImpl.kt
 │   │   │   │   │   ├── ExperienceServiceImpl.kt
+│   │   │   │   │   ├── MediaServiceImpl.kt
 │   │   │   │   │   ├── ProfileServiceImpl.kt
 │   │   │   │   │   ├── ProjectServiceImpl.kt
 │   │   │   │   │   └── SkillServiceImpl.kt
 │   │   │   │   ├── CourseService.kt
 │   │   │   │   ├── ExperienceService.kt
+│   │   │   │   ├── MediaService.kt
 │   │   │   │   ├── ProfileService.kt
 │   │   │   │   ├── ProjectService.kt
 │   │   │   │   └── SkillService.kt
@@ -188,6 +196,16 @@ Para encerrar o banco preservando o volume, execute `docker compose down`.
 | Gerar a biblioteca Android (AAR) | `./gradlew :composeApp:bundleAndroidMainAar` |
 | Gerar o framework iOS para simulador Apple Silicon | `./gradlew :composeApp:linkDebugFrameworkIosSimulatorArm64` |
 | Gerar o framework iOS para dispositivo | `./gradlew :composeApp:linkDebugFrameworkIosArm64` |
+
+## Mídias
+
+`Media` guarda a URL do arquivo, o tipo (`IMAGE`, `VIDEO`, `ICON` ou `DOCUMENT`) e uma legenda opcional. Uma mídia pode existir avulsa ou pertencer a um único projeto, experiência ou curso. Para usar o mesmo arquivo em mais de um dono, crie um registro de mídia por vínculo usando a mesma URL.
+
+As chaves estrangeiras ficam em `tb_media`. Use `addMedia` e `removeMedia` no dono para sincronizar os dois lados do vínculo. O Hibernate carrega as associações sob demanda e propaga as operações do dono às suas mídias. Remover uma mídia persistida da coleção ou excluir o dono apaga o registro de mídia. Mídias avulsas podem ser salvas pelo repositório.
+
+Em um banco com `ddl-auto: none`, aplique uma migração com a restrição `ck_media_at_most_one_owner`. Se a tabela já contiver mídias com múltiplos donos, separe os vínculos em registros distintos antes de aplicar a restrição.
+
+Os contratos REST ficam em `GET /media`, `POST /media` e `GET`, `PUT` e `DELETE /media/{id}`. Os métodos do controller e do serviço são pontos de implementação com `TODO()`.
 
 ## Testes de persistência
 

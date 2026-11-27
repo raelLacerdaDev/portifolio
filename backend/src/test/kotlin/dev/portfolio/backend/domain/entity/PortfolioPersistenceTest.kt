@@ -1,5 +1,6 @@
 package dev.portfolio.backend.domain.entity
 
+import dev.portfolio.backend.repository.MediaRepository
 import dev.portfolio.backend.repository.ProfileRepository
 import dev.portfolio.backend.repository.ProjectRepository
 import jakarta.persistence.EntityManager
@@ -27,7 +28,156 @@ class PortfolioPersistenceTest @Autowired constructor(
     private val entityManager: EntityManager,
     private val profiles: ProfileRepository,
     private val projects: ProjectRepository,
+    private val media: MediaRepository,
 ) {
+    @Test
+    fun `salvar os donos persiste suas midias com as chaves estrangeiras corretas`() {
+        val profile = profile()
+        val project = project(profile)
+        val experience = Experience(profile, "Backend", "APIs", LocalDate.of(2025, 1, 1))
+        val course = Course(profile, "Kotlin", 180)
+        profile.addProject(project)
+        profile.addExperience(experience)
+        profile.addCourse(course)
+
+        val icon = Media("https://example.com/icon.png", MediaType.ICON, project = project)
+        val video = Media("https://example.com/demo.mp4", MediaType.VIDEO)
+        val certificate = Media("https://example.com/certificate.pdf", MediaType.DOCUMENT)
+        project.addMedia(icon)
+        experience.addMedia(video)
+        course.addMedia(certificate)
+
+        assertThat(project.media).containsExactly(icon)
+        assertThat(experience.media).containsExactly(video)
+        assertThat(course.media).containsExactly(certificate)
+        assertThat(icon.project).isSameAs(project)
+        assertThat(video.experience).isSameAs(experience)
+        assertThat(certificate.course).isSameAs(course)
+
+        profiles.saveAndFlush(profile)
+        entityManager.clear()
+
+        val storedIcon = media.findById(requireNotNull(icon.id)).orElseThrow()
+        val storedVideo = media.findById(requireNotNull(video.id)).orElseThrow()
+        val storedCertificate = media.findById(requireNotNull(certificate.id)).orElseThrow()
+        assertThat(Hibernate.isInitialized(storedIcon.project)).isFalse()
+        assertThat(storedIcon.project?.id).isEqualTo(project.id)
+        assertThat(storedVideo.experience?.id).isEqualTo(experience.id)
+        assertThat(storedCertificate.course?.id).isEqualTo(course.id)
+        assertThat(storedIcon.project?.media).containsExactly(icon)
+        assertThat(storedVideo.experience?.media).containsExactly(video)
+        assertThat(storedCertificate.course?.media).containsExactly(certificate)
+    }
+
+    @Test
+    fun `midia pode existir sem vinculos`() {
+        val document = media.saveAndFlush(Media("https://example.com/certificate.pdf", MediaType.DOCUMENT))
+        entityManager.clear()
+
+        val stored = media.findById(requireNotNull(document.id)).orElseThrow()
+        assertThat(stored.url).isEqualTo("https://example.com/certificate.pdf")
+        assertThat(stored.type).isEqualTo(MediaType.DOCUMENT)
+        assertThat(stored.project).isNull()
+        assertThat(stored.experience).isNull()
+        assertThat(stored.course).isNull()
+    }
+
+    @Test
+    fun `remover das colecoes limpa o vinculo e exclui as midias orfas`() {
+        val profile = profile()
+        val project = project(profile)
+        val experience = Experience(profile, "Backend", "APIs", LocalDate.of(2025, 1, 1))
+        val course = Course(profile, "Kotlin", 180)
+        profile.addProject(project)
+        profile.addExperience(experience)
+        profile.addCourse(course)
+        val icon = Media("https://example.com/icon.png", MediaType.ICON, project = project)
+        val video = Media("https://example.com/demo.mp4", MediaType.VIDEO, experience = experience)
+        val certificate = Media("https://example.com/certificate.pdf", MediaType.DOCUMENT, course = course)
+        profiles.saveAndFlush(profile)
+        entityManager.clear()
+
+        val storedProfile = profiles.findById(requireNotNull(profile.id)).orElseThrow()
+        val storedProject = storedProfile.projects.single()
+        val storedExperience = storedProfile.experiences.single()
+        val storedCourse = storedProfile.courses.single()
+        val storedIcon = storedProject.media.single()
+        val storedVideo = storedExperience.media.single()
+        val storedCertificate = storedCourse.media.single()
+
+        storedProject.removeMedia(icon)
+        storedExperience.removeMedia(video)
+        storedCourse.removeMedia(certificate)
+        assertThat(storedProject.media).isEmpty()
+        assertThat(storedExperience.media).isEmpty()
+        assertThat(storedCourse.media).isEmpty()
+        assertThat(storedIcon.project).isNull()
+        assertThat(storedVideo.experience).isNull()
+        assertThat(storedCertificate.course).isNull()
+        assertThatThrownBy { storedCourse.addMedia(storedIcon) }.isInstanceOf(IllegalStateException::class.java)
+
+        entityManager.flush()
+        entityManager.clear()
+
+        assertThat(media.findAllById(listOfNotNull(icon.id, video.id, certificate.id))).isEmpty()
+    }
+
+    @Test
+    fun `excluir projeto exclui suas midias por cascata`() {
+        val profile = profile()
+        val project = project(profiles.saveAndFlush(profile))
+        val icon = Media("https://example.com/icon.png", MediaType.ICON, project = project)
+        projects.saveAndFlush(project)
+        entityManager.clear()
+
+        projects.deleteById(requireNotNull(project.id))
+        entityManager.flush()
+        entityManager.clear()
+
+        assertThat(media.findById(requireNotNull(icon.id))).isEmpty()
+        assertThat(profiles.existsById(requireNotNull(profile.id))).isTrue()
+    }
+
+    @Test
+    fun `midia rejeita dois donos sem alterar a associacao existente`() {
+        val profile = profile()
+        val project = project(profile)
+        val course = Course(profile, "Kotlin", 180)
+
+        assertThatThrownBy {
+            Media("https://example.com/icon.png", MediaType.ICON, project = project, course = course)
+        }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(project.media).isEmpty()
+        assertThat(course.media).isEmpty()
+
+        val icon = Media("https://example.com/icon.png", MediaType.ICON, project = project)
+        assertThatThrownBy { course.addMedia(icon) }.isInstanceOf(IllegalStateException::class.java)
+        assertThat(icon.project).isSameAs(project)
+        assertThat(project.media).containsExactly(icon)
+        assertThat(course.media).isEmpty()
+    }
+
+    @Test
+    fun `banco rejeita registro de midia com mais de uma chave estrangeira`() {
+        val profile = profile()
+        val project = project(profile)
+        val course = Course(profile, "Kotlin", 180)
+        profile.addProject(project)
+        profile.addCourse(course)
+        profiles.saveAndFlush(profile)
+
+        assertThatThrownBy {
+            entityManager.createNativeQuery(
+                "insert into tb_media (url, type, project_id, course_id) values (?, ?, ?, ?)",
+            )
+                .setParameter(1, "https://example.com/icon.png")
+                .setParameter(2, "ICON")
+                .setParameter(3, project.id)
+                .setParameter(4, course.id)
+                .executeUpdate()
+        }.isInstanceOf(ConstraintViolationException::class.java)
+    }
+
     @Test
     fun `persistir perfil grava os tres filhos e suas chaves estrangeiras`() {
         val profile = profile()
