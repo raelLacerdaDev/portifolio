@@ -1,5 +1,6 @@
 package dev.portfolio.backend.dto.response
 
-class SkillResponse {
-    // TODO: Definir os campos do contrato HTTP.
-}
+data class SkillResponse(
+    val id: Long,
+    val name: String,
+)

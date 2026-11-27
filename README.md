@@ -19,9 +19,12 @@ Monorepo de estudo em Kotlin. Cada recurso começa com contratos e comentários 
 ```text
 monorepo/
 ├── backend/
-│   ├── src/test/kotlin/dev/portfolio/backend/domain/entity/
-│   │   └── PortfolioPersistenceTest.kt
+│   ├── src/test/kotlin/dev/portfolio/backend/
+│   │   ├── domain/entity/PortfolioPersistenceTest.kt
+│   │   ├── dto/request/RequestValidationTest.kt
+│   │   └── dto/response/ResponseSerializationTest.kt
 │   ├── src/main/
+│   │   ├── java/dev/portfolio/backend/dto/request/patch/PatchFieldValueExtractor.java
 │   │   ├── kotlin/dev/portfolio/backend/
 │   │   │   ├── config/
 │   │   │   │   ├── CorsConfig.kt
@@ -44,11 +47,20 @@ monorepo/
 │   │   │   │   └── Skill.kt
 │   │   │   ├── dto/
 │   │   │   │   ├── request/
+│   │   │   │   │   ├── patch/PatchFieldDeserializer.kt
+│   │   │   │   │   ├── CoursePatchRequest.kt
 │   │   │   │   │   ├── CourseRequest.kt
+│   │   │   │   │   ├── ExperiencePatchRequest.kt
 │   │   │   │   │   ├── ExperienceRequest.kt
+│   │   │   │   │   ├── MediaPatchRequest.kt
 │   │   │   │   │   ├── MediaRequest.kt
+│   │   │   │   │   ├── PatchField.kt
+│   │   │   │   │   ├── ProfilePatchRequest.kt
 │   │   │   │   │   ├── ProfileRequest.kt
+│   │   │   │   │   ├── ProjectPatchRequest.kt
 │   │   │   │   │   ├── ProjectRequest.kt
+│   │   │   │   │   ├── RequestFormats.kt
+│   │   │   │   │   ├── SkillPatchRequest.kt
 │   │   │   │   │   └── SkillRequest.kt
 │   │   │   │   └── response/
 │   │   │   │       ├── CourseResponse.kt
@@ -82,6 +94,7 @@ monorepo/
 │   │   │   │   └── SkillService.kt
 │   │   │   └── PortfolioApplication.kt
 │   │   └── resources/
+│   │       ├── META-INF/services/jakarta.validation.valueextraction.ValueExtractor
 │   │       └── application.yml
 │   └── build.gradle.kts
 ├── composeApp/
@@ -206,6 +219,21 @@ As chaves estrangeiras ficam em `tb_media`. Use `addMedia` e `removeMedia` no do
 Em um banco com `ddl-auto: none`, aplique uma migração com a restrição `ck_media_at_most_one_owner`. Se a tabela já contiver mídias com múltiplos donos, separe os vínculos em registros distintos antes de aplicar a restrição.
 
 Os contratos REST ficam em `GET /media`, `POST /media` e `GET`, `PUT` e `DELETE /media/{id}`. Os métodos do controller e do serviço são pontos de implementação com `TODO()`.
+
+## Contratos da API
+
+Criação e PUT usam os mesmos DTOs completos. No PUT, campos opcionais omitidos assumem o valor padrão do contrato. Os DTOs de PATCH distinguem três estados.
+
+| JSON | Efeito ao aplicar o PATCH |
+| --- | --- |
+| Campo omitido | Preservar o valor atual. |
+| Campo opcional com `null` | Solicitar a limpeza do valor. |
+| Campo obrigatório com `null` | Rejeitar o payload. |
+| Campo enviado com valor, inclusive `0` ou `[]` | Validar e substituir o valor atual. Uma lista vazia remove os vínculos com skills. |
+
+Ao implementar o endpoint PATCH, use `application/merge-patch+json` e `@Valid`. O serviço precisa verificar a existência e a autorização dos IDs, validar as datas e os vínculos no estado final e preservar as regras de propriedade das entidades. Remover do dono uma mídia persistida aciona `orphanRemoval`. Os DTOs de PATCH de projeto, curso e experiência omitem `profileId` porque o vínculo é definido na criação.
+
+Para executar apenas os testes dos DTOs, rode `./gradlew :backend:test --tests 'dev.portfolio.backend.dto.*'`.
 
 ## Testes de persistência
 

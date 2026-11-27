@@ -1,5 +1,10 @@
 package dev.portfolio.backend.dto.request
 
-class SkillRequest {
-    // TODO: Definir os campos do contrato HTTP.
-}
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Size
+
+data class SkillRequest(
+    @field:NotBlank
+    @field:Size(max = 150)
+    val name: String,
+)

@@ -3,6 +3,7 @@ package dev.portfolio.backend.controller
 import dev.portfolio.backend.dto.request.MediaRequest
 import dev.portfolio.backend.dto.response.MediaResponse
 import dev.portfolio.backend.service.MediaService
+import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -31,13 +32,13 @@ class MediaController(private val service: MediaService) {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    fun create(@RequestBody request: MediaRequest): MediaResponse {
+    fun create(@Valid @RequestBody request: MediaRequest): MediaResponse {
         // TODO: Delegar o cadastro ao serviço.
         TODO()
     }
 
     @PutMapping("/{id}")
-    fun update(@PathVariable("id") id: Long, @RequestBody request: MediaRequest): MediaResponse {
+    fun update(@PathVariable("id") id: Long, @Valid @RequestBody request: MediaRequest): MediaResponse {
         // TODO: Delegar a atualização ao serviço.
         TODO()
     }
