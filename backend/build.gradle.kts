@@ -1,0 +1,32 @@
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.jpa)
+    alias(libs.plugins.kotlin.spring)
+    alias(libs.plugins.spring.boot)
+}
+
+kotlin {
+    jvmToolchain(21)
+}
+
+dependencies {
+    implementation(platform(libs.spring.bom))
+    implementation(libs.spring.web)
+    implementation(libs.spring.jpa)
+    implementation(libs.spring.validation)
+    implementation(libs.springdoc)
+    implementation(libs.jackson.kotlin)
+    implementation(kotlin("reflect"))
+    runtimeOnly(libs.postgresql)
+    testImplementation(libs.spring.test.jpa)
+    testRuntimeOnly(libs.h2)
+    testRuntimeOnly(libs.junit.launcher)
+}
+
+tasks.test {
+    useJUnitPlatform()
+    inputs.properties(
+        "testJdbcUrl" to providers.environmentVariable("PORTFOLIO_TEST_JDBC_URL").orElse(""),
+        "testJdbcUser" to providers.environmentVariable("PORTFOLIO_TEST_JDBC_USER").orElse(""),
+    )
+}

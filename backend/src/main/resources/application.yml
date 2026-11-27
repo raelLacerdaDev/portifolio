@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: portfolio-backend
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:portfolio}
+    username: ${POSTGRES_USER:portfolio}
+    password: ${POSTGRES_PASSWORD:portfolio_dev}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
