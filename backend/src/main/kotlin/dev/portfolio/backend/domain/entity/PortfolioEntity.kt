@@ -30,7 +30,7 @@ abstract class PortfolioEntity {
     private fun mappedClass(): Class<*> =
         HibernateProxy.extractLazyInitializer(this)?.persistentClass ?: javaClass
 
-    private fun persistenceId(): Long? {
+    internal final fun persistenceId(): Long? {
         val initializer = HibernateProxy.extractLazyInitializer(this)
         return if (initializer == null) id else initializer.internalIdentifier as Long
     }

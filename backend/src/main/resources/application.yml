@@ -7,5 +7,7 @@ spring:
     password: ${POSTGRES_PASSWORD:portfolio_dev}
   jpa:
     open-in-view: false
+    properties:
+      hibernate.query.fail_on_pagination_over_collection_fetch: true
     hibernate:
       ddl-auto: none

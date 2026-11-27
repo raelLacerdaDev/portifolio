@@ -1,5 +1,9 @@
 package dev.portfolio.backend.service
 
-interface SkillService {
-    // TODO: Definir o contrato de serviço.
-}
+import dev.portfolio.backend.dto.request.SkillPatchRequest
+import dev.portfolio.backend.dto.request.SkillRequest
+import dev.portfolio.backend.dto.response.SkillResponse
+
+interface SkillService :
+    PortfolioReader<SkillResponse>,
+    PortfolioWriter<SkillRequest, SkillPatchRequest, SkillResponse>

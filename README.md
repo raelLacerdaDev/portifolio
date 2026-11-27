@@ -19,16 +19,20 @@ Monorepo de estudo em Kotlin. Cada recurso começa com contratos e comentários 
 ```text
 monorepo/
 ├── backend/
+│   ├── sql/case-insensitive-uniqueness.sql
 │   ├── src/test/kotlin/dev/portfolio/backend/
 │   │   ├── domain/entity/PortfolioPersistenceTest.kt
 │   │   ├── dto/request/RequestValidationTest.kt
-│   │   └── dto/response/ResponseSerializationTest.kt
+│   │   ├── dto/response/ResponseSerializationTest.kt
+│   │   ├── repository/PortfolioRepositoryPagingTest.kt
+│   │   └── service/PortfolioServicesTest.kt
 │   ├── src/main/
 │   │   ├── java/dev/portfolio/backend/dto/request/patch/PatchFieldValueExtractor.java
 │   │   ├── kotlin/dev/portfolio/backend/
 │   │   │   ├── config/
 │   │   │   │   ├── CorsConfig.kt
-│   │   │   │   └── OpenApiConfig.kt
+│   │   │   │   ├── OpenApiConfig.kt
+│   │   │   │   └── PortfolioAuthorizationConfig.kt
 │   │   │   ├── controller/
 │   │   │   │   ├── CourseController.kt
 │   │   │   │   ├── ExperienceController.kt
@@ -70,6 +74,7 @@ monorepo/
 │   │   │   │       ├── ProjectResponse.kt
 │   │   │   │       └── SkillResponse.kt
 │   │   │   ├── exception/
+│   │   │   │   ├── DomainExceptions.kt
 │   │   │   │   └── GlobalExceptionHandler.kt
 │   │   │   ├── repository/
 │   │   │   │   ├── CourseRepository.kt
@@ -77,7 +82,8 @@ monorepo/
 │   │   │   │   ├── MediaRepository.kt
 │   │   │   │   ├── ProfileRepository.kt
 │   │   │   │   ├── ProjectRepository.kt
-│   │   │   │   └── SkillRepository.kt
+│   │   │   │   ├── SkillRepository.kt
+│   │   │   │   └── SkillsPageRepository.kt
 │   │   │   ├── service/
 │   │   │   │   ├── impl/
 │   │   │   │   │   ├── CourseServiceImpl.kt
@@ -85,10 +91,16 @@ monorepo/
 │   │   │   │   │   ├── MediaServiceImpl.kt
 │   │   │   │   │   ├── ProfileServiceImpl.kt
 │   │   │   │   │   ├── ProjectServiceImpl.kt
+│   │   │   │   │   ├── ServiceSupport.kt
 │   │   │   │   │   └── SkillServiceImpl.kt
+│   │   │   │   ├── mapper/
+│   │   │   │   │   ├── RequestMappers.kt
+│   │   │   │   │   └── ResponseMappers.kt
 │   │   │   │   ├── CourseService.kt
 │   │   │   │   ├── ExperienceService.kt
 │   │   │   │   ├── MediaService.kt
+│   │   │   │   ├── PortfolioOperations.kt
+│   │   │   │   ├── PortfolioWriteAuthorization.kt
 │   │   │   │   ├── ProfileService.kt
 │   │   │   │   ├── ProjectService.kt
 │   │   │   │   └── SkillService.kt
@@ -234,6 +246,16 @@ Criação e PUT usam os mesmos DTOs completos. No PUT, campos opcionais omitidos
 Ao implementar o endpoint PATCH, use `application/merge-patch+json` e `@Valid`. O serviço precisa verificar a existência e a autorização dos IDs, validar as datas e os vínculos no estado final e preservar as regras de propriedade das entidades. Remover do dono uma mídia persistida aciona `orphanRemoval`. Os DTOs de PATCH de projeto, curso e experiência omitem `profileId` porque o vínculo é definido na criação.
 
 Para executar apenas os testes dos DTOs, rode `./gradlew :backend:test --tests 'dev.portfolio.backend.dto.*'`.
+
+## Repositórios e serviços
+
+As listagens recebem `Pageable` e retornam `Page`. Para perfil, projeto, curso e experiência, a consulta paginada seleciona IDs e tem um `countQuery` explícito. Consultas separadas carregam skills e mídias em lote, com um fetch por coleção. Os serviços preservam a ordem da página e usam o ID para desempatar. Skill e mídia são paginadas diretamente e os DTOs de mídia usam apenas os IDs dos donos.
+
+Criação, PUT, PATCH e exclusão têm transações de escrita. O PUT de projeto, curso ou experiência conserva o perfil original. Uma mídia avulsa pode receber um dono, e a remoção de uma mídia já vinculada ocorre pela operação de exclusão. Skills em uso e perfis com filhos exigem a remoção prévia das referências.
+
+Em PostgreSQL, aplique `backend/sql/case-insensitive-uniqueness.sql` após criar o esquema. Os índices únicos em `upper(email)` e `upper(name)` protegem contra gravações concorrentes. Separe ou corrija eventuais duplicatas existentes antes de aplicar os índices.
+
+`PortfolioReader` e `PortfolioWriter` separam os contratos de leitura e mutação. A implementação padrão de `PortfolioWriteAuthorization` permite as operações no ambiente atual. Uma futura integração OAuth2 pode fornecer um bean que valide a ação, o recurso e o perfil proprietário.
 
 ## Testes de persistência
 

@@ -22,6 +22,7 @@ dependencies {
     implementation(kotlin("reflect"))
     runtimeOnly(libs.postgresql)
     testImplementation(libs.spring.test.jpa)
+    testImplementation(libs.mockito.kotlin)
     testRuntimeOnly(libs.h2)
     testRuntimeOnly(libs.junit.launcher)
 }

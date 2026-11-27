@@ -1,5 +1,9 @@
 package dev.portfolio.backend.service
 
-interface ProjectService {
-    // TODO: Definir o contrato de serviço.
-}
+import dev.portfolio.backend.dto.request.ProjectPatchRequest
+import dev.portfolio.backend.dto.request.ProjectRequest
+import dev.portfolio.backend.dto.response.ProjectResponse
+
+interface ProjectService :
+    PortfolioReader<ProjectResponse>,
+    PortfolioWriter<ProjectRequest, ProjectPatchRequest, ProjectResponse>
